@@ -1,35 +1,1092 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Puerto Rico Municipality Game</title>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Banderas y Juego de los Municipios de Puerto Rico</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
-    <link rel="stylesheet" href="style.css"/>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, Helvetica, sans-serif;
+            background: #f4f6f8;
+            color: #222;
+        }
+
+        header {
+            background: #102a43;
+            color: white;
+            padding: 28px 20px;
+            text-align: center;
+        }
+
+        .site-logo {
+            width: 140px;
+            max-width: 40vw;
+            height: auto;
+            display: block;
+            margin: 0 auto 16px;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 2rem;
+        }
+
+        header p {
+            margin-top: 10px;
+            color: #d9e2ec;
+        }
+
+        .top-buttons {
+            margin-top: 20px;
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .nav-button {
+            border: none;
+            border-radius: 999px;
+            padding: 11px 20px;
+            font-size: 1rem;
+            font-weight: 700;
+            cursor: pointer;
+            background: white;
+            color: #102a43;
+            box-shadow: 0 8px 18px rgba(0, 0, 0, 0.18);
+            transition: transform 0.18s ease, background 0.18s ease;
+        }
+
+        .nav-button:hover {
+            transform: translateY(-2px);
+            background: #d9e2ec;
+        }
+
+        main {
+            max-width: 1500px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+
+        .page-section {
+            display: none;
+        }
+
+        .page-section.active {
+            display: block;
+        }
+
+        .controls {
+            margin-bottom: 24px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        #searchInput,
+        #sortSelect {
+            padding: 12px 16px;
+            border: 1px solid #bcccdc;
+            border-radius: 999px;
+            font-size: 1rem;
+            outline: none;
+            background: white;
+        }
+
+        #searchInput {
+            width: min(100%, 420px);
+        }
+
+        #sortSelect {
+            width: min(100%, 260px);
+            cursor: pointer;
+        }
+
+        #searchInput:focus,
+        #sortSelect:focus {
+            border-color: #486581;
+            box-shadow: 0 0 0 3px rgba(72, 101, 129, 0.18);
+        }
+
+        .flag-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 20px;
+        }
+
+        .flag-card {
+            background: white;
+            border: none;
+            border-radius: 16px;
+            overflow: hidden;
+            box-shadow: 0 8px 18px rgba(16, 42, 67, 0.08);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            cursor: pointer;
+            padding: 0;
+            text-align: inherit;
+        }
+
+        .flag-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 14px 26px rgba(16, 42, 67, 0.14);
+        }
+
+        .flag-card:focus {
+            outline: 3px solid rgba(72, 101, 129, 0.35);
+            outline-offset: 4px;
+        }
+
+        .flag-image-wrapper {
+            width: 100%;
+            aspect-ratio: 3 / 2;
+            background: #e6edf3;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 10px;
+        }
+
+        .flag-image-wrapper img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .flag-card h2 {
+            font-size: 1rem;
+            margin: 0;
+            padding: 14px;
+            text-align: center;
+        }
+
+        .empty-message {
+            display: none;
+            text-align: center;
+            margin-top: 32px;
+            color: #627d98;
+            font-size: 1.1rem;
+        }
+
+        .locator-preview {
+            position: fixed;
+            right: 28px;
+            top: 50%;
+            transform: translateY(-50%) translateX(14px);
+            width: min(430px, 34vw);
+            background: white;
+            border-radius: 22px;
+            padding: 18px;
+            box-shadow: 0 18px 42px rgba(16, 42, 67, 0.22);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.18s ease, transform 0.18s ease;
+            z-index: 850;
+        }
+
+        .locator-preview.active {
+            opacity: 1;
+            transform: translateY(-50%) translateX(0);
+        }
+
+        .locator-preview h2 {
+            margin: 0 0 12px;
+            font-size: 1.08rem;
+            text-align: center;
+            color: #102a43;
+        }
+
+        .locator-preview img {
+            width: 100%;
+            aspect-ratio: 1 / 1;
+            object-fit: contain;
+            display: block;
+            border-radius: 12px;
+            background: #f4f6f8;
+        }
+
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(16, 42, 67, 0.65);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 1000;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal {
+            width: min(100%, 850px);
+            max-height: 90vh;
+            overflow-y: auto;
+            background: white;
+            border-radius: 24px;
+            box-shadow: 0 24px 60px rgba(16, 42, 67, 0.35);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 16px;
+            padding: 22px 24px;
+            background: #102a43;
+            color: white;
+            border-radius: 24px 24px 0 0;
+        }
+
+        .modal-header h2 {
+            margin: 0;
+            font-size: 1.6rem;
+        }
+
+        .close-button {
+            border: none;
+            background: rgba(255, 255, 255, 0.12);
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            font-size: 1.5rem;
+            cursor: pointer;
+        }
+
+        .close-button:hover {
+            background: rgba(255, 255, 255, 0.22);
+        }
+
+        .modal-body {
+            padding: 24px;
+        }
+
+        .modal-top {
+            display: grid;
+            grid-template-columns: minmax(220px, 320px) 1fr;
+            gap: 24px;
+            align-items: start;
+        }
+
+        .modal-flag {
+            width: 100%;
+            background: #e6edf3;
+            border-radius: 18px;
+            padding: 12px;
+        }
+
+        .modal-flag img {
+            width: 100%;
+            display: block;
+            border-radius: 10px;
+        }
+
+        .info-block {
+            margin-bottom: 18px;
+        }
+
+        .info-block h3 {
+            margin: 0 0 8px;
+            color: #102a43;
+            font-size: 1.05rem;
+        }
+
+        .info-block p {
+            margin: 0;
+            line-height: 1.6;
+            color: #334e68;
+        }
+
+        .game-shell {
+            display: grid;
+            grid-template-columns: minmax(520px, 3fr) minmax(300px, 1fr);
+            gap: 18px;
+            align-items: stretch;
+        }
+
+        .game-panel,
+        .game-info-panel {
+            background: #83bded;
+            border: 3px solid #102a43;
+            border-radius: 18px;
+            padding: 14px;
+            box-shadow: 0 12px 24px rgba(16, 42, 67, 0.12);
+        }
+
+        #gameMap {
+            height: 780px;
+            width: 100%;
+            border: 3px solid #102a43;
+            border-radius: 12px;
+            overflow: hidden;
+            background: #d9e2ec;
+        }
+
+        .game-stats {
+            margin-top: 12px;
+            background: white;
+            border-radius: 12px;
+            padding: 12px;
+            font-weight: 700;
+        }
+
+        .game-stats p {
+            margin: 8px 0;
+            font-size: 1.05rem;
+        }
+
+        .game-info-panel h2,
+        .game-info-panel h3 {
+            text-align: center;
+            margin-top: 0;
+            color: #102a43;
+        }
+
+        #municipio-name {
+            font-size: clamp(1.8rem, 4vw, 3rem);
+            text-decoration: underline;
+        }
+
+        .game-town-flag {
+            width: min(100%, 280px);
+            aspect-ratio: 3 / 2;
+            object-fit: contain;
+            display: block;
+            margin: 10px auto 18px;
+            background: white;
+            border-radius: 14px;
+            padding: 10px;
+            box-shadow: 0 8px 18px rgba(16, 42, 67, 0.12);
+        }
+
+        #municipio-description {
+            font-size: 1.25rem;
+            line-height: 1.55;
+            color: #102a43;
+        }
+
+        .reset-game-button {
+            width: 100%;
+            margin-top: 14px;
+            border: none;
+            border-radius: 12px;
+            padding: 12px 16px;
+            font-weight: 800;
+            cursor: pointer;
+            background: #102a43;
+            color: white;
+        }
+
+        @media (max-width: 900px) {
+            .game-shell {
+                grid-template-columns: 1fr;
+            }
+
+            #gameMap {
+                height: 620px;
+            }
+        }
+
+        @media (max-width: 720px) {
+            .modal-top {
+                grid-template-columns: 1fr;
+            }
+
+            .locator-preview {
+                display: none;
+            }
+        }
+    </style>
 </head>
 <body>
-    <h1 id="titulo">Localiza los Pueblos de Puerto Rico</h1>
-    <div class="mycontainer">
-        <div class="map-container">
-            <div id="map"></div>
-            <div id="info">
-                <!-- <p>Find: <span id="municipio-name"></span></p> -->
-                <b>
-                <p>Time: <span id="timer">0.000</span> seconds</p>
-                <p id="message"></p>
-                <p>Total Time: <span id="total-time">0.000</span> seconds</p>
-                </b>
+    <header>
+        <img src="logo_pr.png" alt="Logo de Puerto Rico" class="site-logo" />
+        <h1>Banderas de los Municipios de Puerto Rico</h1>
+        <p>Una galería y juego interactivo para aprender los municipios de Puerto Rico.</p>
+
+        <div class="top-buttons">
+            <button class="nav-button" id="showGalleryButton">Ver Banderas</button>
+            <button class="nav-button" id="playButton">Jugar</button>
+        </div>
+    </header>
+
+    <main>
+        <section class="page-section active" id="gallerySection">
+            <section class="controls">
+                <input type="text" id="searchInput" placeholder="Buscar municipio..." />
+                <select id="sortSelect" aria-label="Ordenar municipios">
+                    <option value="alphabetical">Ordenar por abecedario</option>
+                    <option value="founded">Ordenar por fecha de fundación</option>
+                    <option value="population">Ordenar por población</option>
+                </select>
+            </section>
+
+            <section class="flag-grid" id="flagGrid"></section>
+            <p class="empty-message" id="emptyMessage">No se encontraron banderas.</p>
+        </section>
+
+        <section class="page-section" id="gameSection">
+            <div class="game-shell">
+                <div class="game-panel">
+                    <div id="gameMap"></div>
+                    <div class="game-stats">
+                        <p>Tiempo: <span id="timer">0:00</span></p>
+                        <p id="message"></p>
+                        <p>Tiempo Total: <span id="total-time">0:00</span></p>
+                        <button class="reset-game-button" id="pauseGameButton">Pausar</button>
+                        <button class="reset-game-button" id="resetGameButton">Reiniciar Juego</button>
+                    </div>
+                </div>
+
+                <aside class="game-info-panel">
+                    <h3>Información sobre el Pueblo</h3>
+                    <h2><span id="municipio-name"></span></h2>
+                    <img id="gameMunicipioFlag" class="game-town-flag" src="" alt="" />
+                    <p id="municipio-description">Presiona “Jugar” para comenzar.</p>
+                </aside>
             </div>
-        </div>
-        <div class="text-container">
-            <h4 style="text-align: center;">Información sobre el Pueblo</h4>
-            <u><h1 style="text-align: center;"><span id="municipio-name"></span></h1></u>
-            <!-- <p>Lorem ipsum dolor sit amet consectetur adipisicing elit. Corporis quidem dolore est illum veritatis, explicabo aspernatur eos repudiandae. Pariatur vitae nisi debitis consequuntur, aperiam hic minima dolore a beatae dignissimos.</p> -->
-            <p><span id="municipio-description"></span></p>
-        </div>
+        </section>
+    </main>
+
+    <aside class="locator-preview" id="locatorPreview" aria-hidden="true">
+        <h2 id="locatorTitle">Mapa del municipio</h2>
+        <img id="locatorImage" src="" alt="" />
+    </aside>
+
+    <div class="modal-overlay" id="modalOverlay" aria-hidden="true">
+        <article class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+            <div class="modal-header">
+                <h2 id="modalTitle">Municipio</h2>
+                <button class="close-button" id="closeModal" aria-label="Cerrar información del municipio">&times;</button>
+            </div>
+
+            <div class="modal-body" id="modalBody"></div>
+        </article>
     </div>
+
     <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
-    <script src="script.js"></script>
+
+    <script>
+        const municipalities = [
+            "Adjuntas", "Aguada", "Aguadilla", "Aguas Buenas", "Aibonito",
+            "Anasco", "Arecibo", "Arroyo", "Barceloneta", "Barranquitas",
+            "Bayamon", "Cabo Rojo", "Caguas", "Camuy", "Canovanas",
+            "Carolina", "Catano", "Cayey", "Ceiba", "Ciales", "Cidra",
+            "Coamo", "Comerio", "Corozal", "Culebra", "Dorado", "Fajardo",
+            "Florida", "Guanica", "Guayama", "Guayanilla", "Guaynabo",
+            "Gurabo", "Hatillo", "Hormigueros", "Humacao", "Isabela",
+            "Jayuya", "Juana Diaz", "Juncos", "Lajas", "Lares",
+            "Las Marias", "Las Piedras", "Loiza", "Luquillo", "Manati",
+            "Maricao", "Maunabo", "Mayaguez", "Moca", "Morovis",
+            "Naguabo", "Naranjito", "Orocovis", "Patillas", "Penuelas",
+            "Ponce", "Quebradillas", "Rincon", "Rio Grande", "Sabana Grande",
+            "Salinas", "San German", "San Juan", "San Lorenzo", "San Sebastian",
+            "Santa Isabel", "Toa Alta", "Toa Baja", "Trujillo Alto", "Utuado",
+            "Vega Alta", "Vega Baja", "Vieques", "Villalba", "Yabucoa", "Yauco"
+        ];
+
+        const namesWithAccents = {
+            "Anasco": "Añasco",
+            "Bayamon": "Bayamón",
+            "Canovanas": "Canóvanas",
+            "Catano": "Cataño",
+            "Comerio": "Comerío",
+            "Guanica": "Guánica",
+            "Juana Diaz": "Juana Díaz",
+            "Las Marias": "Las Marías",
+            "Loiza": "Loíza",
+            "Manati": "Manatí",
+            "Mayaguez": "Mayagüez",
+            "Penuelas": "Peñuelas",
+            "Rincon": "Rincón",
+            "Rio Grande": "Río Grande",
+            "San German": "San Germán",
+            "San Sebastian": "San Sebastián"
+        };
+
+        const municipalityData = [
+            ["Adjuntas", "1815", "La ciudad del gigante dormido", "Adjunteño, -ña", 18020],
+            ["Aguada", "1508", "Villa de San Francisco de Asís", "Aguadeño, -ña", 38136],
+            ["Aguadilla", "1775", "La leal villa del ojo de agua", "Aguadillano, -na", 55101],
+            ["Aguas Buenas", "1838", "Ciudad de las aguas claras", "Aguasbonense", 24223],
+            ["Aibonito", "1824", "Ciudad de las flores", "Aiboniteño, -ña", 24637],
+            ["Anasco", "1733", "Donde los dioses murieron", "Añasqueño, -ña", 25596],
+            ["Arecibo", "1616", "Villa del Capitán Correa", "Arecibeño, -ña", 87754],
+            ["Arroyo", "1852", "El pueblo grato", "Arroyano, -na", 15843],
+            ["Barceloneta", "1881", "Ciudad industrial", "Barcelonetense", 22657],
+            ["Barranquitas", "1803", "Cuna de próceres", "Barranquiteño, -ña", 28983],
+            ["Bayamon", "1772", "El pueblo del chicharrón", "Bayamonés, -sa", 185187],
+            ["Cabo Rojo", "1771", "El pueblo de Cofresí", "Caborrojeño, -ña", 47158],
+            ["Caguas", "1775", "La ciudad del Turabo", "Cagüeño, -ña", 127244],
+            ["Camuy", "1807", "Ciudad romántica", "Camuyano, -na", 32827],
+            ["Canovanas", "1970", "Ciudad de los indios", "Canovanense", 42337],
+            ["Carolina", "1857", "Tierra de gigantes", "Carolinense", 154815],
+            ["Catano", "1927", "El pueblo que se negó a morir", "Catañense", 23155],
+            ["Cayey", "1773", "Ciudad de las brumas", "Cayeyano, -na", 41652],
+            ["Ceiba", "1838", "Los come sopa", "Ceibeño, -ña", 11307],
+            ["Ciales", "1820", "La tierra del café", "Cialeño, -ña", 16984],
+            ["Cidra", "1809", "Pueblo de la eterna primavera", "Cidreño, -ña", 39970],
+            ["Coamo", "1570", "Villa de San Blás de Illescas", "Coameño, -ña", 34668],
+            ["Comerio", "1826", "La perla de plata", "Comerieño, -ña", 18883],
+            ["Corozal", "1795", "La cuna del voleibol", "Corozaleño, -ña", 34571],
+            ["Culebra", "1880", "Isla chiquita", "Culebrense", 1792],
+            ["Dorado", "1842", "Ciudad dorada", "Doradeño, -ña", 35879],
+            ["Fajardo", "1760", "Los cariduros", "Fajardeño, -ña", 32124],
+            ["Florida", "1971", "Pueblo de la piña cayenalisa", "Floridense", 11692],
+            ["Guanica", "1914", "Pueblo de la amistad", "Guaniqueño, -ña", 13787],
+            ["Guayama", "1736", "Pueblo de los brujos", "Guayamés, -sa", 36614],
+            ["Guayanilla", "1833", "Villa de los pescadores", "Guayanillense", 17784],
+            ["Guaynabo", "1769", "Primer poblado de Puerto Rico", "Guaynabeño, -ña", 89780],
+            ["Gurabo", "1815", "Pueblo de las escaleras", "Gurabeño, -ña", 40622],
+            ["Hatillo", "1823", "Capital de la industria lechera", "Hatillano, -na", 38486],
+            ["Hormigueros", "1874", "Pueblo de la Virgen de la Monserrate", "Hormiguereño, -ña", 15654],
+            ["Humacao", "1793", "Perla del oriente", "Humacaeño, -ña", 50896],
+            ["Isabela", "1819", "Jardín del Noroeste", "Isabelino, -na", 42943],
+            ["Jayuya", "1911", "Capital indígena de Puerto Rico", "Jayuyano, -na", 14779],
+            ["Juana Diaz", "1798", "La ciudad de los reyes", "Juanadino, -na", 46538],
+            ["Juncos", "1797", "Ciudad del Valenciano", "Junqueño, -ña", 37012],
+            ["Lajas", "1883", "Ciudad Cardenalicia", "Lajeño, -ña", 23334],
+            ["Lares", "1827", "Ciudad del grito", "Lareño, -ña", 28105],
+            ["Las Marias", "1871", "Pueblo de la china dulce", "Marieño, -ña", 8874],
+            ["Las Piedras", "1801", "Ciudad de los artesanos", "Pedreño, -ña", 35180],
+            ["Loiza", "1719", "Capital de la tradición", "Loiceño, -ña", 23693],
+            ["Luquillo", "1797", "La Capital del sol", "Luquillense", 17781],
+            ["Manati", "1738", "El Atenas de Puerto Rico", "Manatieño, -ña", 39492],
+            ["Maricao", "1874", "Pueblo de las Indieras", "Maricaeño, -ña", 4755],
+            ["Maunabo", "1779", "Ciudad tranquila", "Maunabeño, -ña", 10589],
+            ["Mayaguez", "1760", "Sultana del oeste", "Mayagüezano, -na", 73077],
+            ["Moca", "1772", "La capital del mundillo", "Mocano, -na", 37460],
+            ["Morovis", "1818", "La isla menos Morovis", "Moroveño, -ña", 28727],
+            ["Naguabo", "1821", "Pueblo de los enchumbaos", "Naguabeño, -ña", 23386],
+            ["Naranjito", "1824", "El pueblo de los changos", "Naranjiteño, -ña", 29241],
+            ["Orocovis", "1825", "Corazón de Puerto Rico", "Orocoveño, -ña", 21434],
+            ["Patillas", "1811", "La esmeralda del sur", "Patillense", 15985],
+            ["Penuelas", "1793", "Valle de los flamboyanes", "Peñolano, -na", 20399],
+            ["Ponce", "1692", "Perla del Sur", "Ponceño, -ña", 137491],
+            ["Quebradillas", "1823", "La guarida del pirata", "Quebradillano, -na", 23638],
+            ["Rincon", "1770", "El Pueblo de los bellos atardeceres", "Rincoeño, -ña", 15187],
+            ["Rio Grande", "1840", "Ciudad del Yunque", "Riograndeño, -ña", 47060],
+            ["Sabana Grande", "1814", "Ciudad del petate", "Sabaneño, -ña", 22729],
+            ["Salinas", "1851", "Pueblo del mojo isleño", "Salinense", 25789],
+            ["San German", "1570", "La ciudad de las lomas", "Sangermeño, -ña", 31879],
+            ["San Juan", "1521", "La ciudad amurallada", "Sanjuanero, -ra", 342259],
+            ["San Lorenzo", "1811", "Pueblo de la samaritana", "Sanlorenceño, -ña", 37693],
+            ["San Sebastian", "1752", "San Sebastián del Pepino", "Pepiniano, -na", 39345],
+            ["Santa Isabel", "1842", "Tierra de campeones", "Santaisabelino, -na", 20281],
+            ["Toa Alta", "1751", "Valle del Toa", "Toalteño, -ña", 66852],
+            ["Toa Baja", "1747", "Llaneros del Toa", "Toabajeño, -ña", 75293],
+            ["Trujillo Alto", "1801", "Pueblo de los arrecostaos", "Trujillano, -na", 67740],
+            ["Utuado", "1739", "La ciudad del Viví", "Utuadeño, -ña", 28287],
+            ["Vega Alta", "1775", "Pueblo de los ñangotaos", "Vegalteño, -ña", 35395],
+            ["Vega Baja", "1776", "Pueblo del Melao Melao", "Vegabajeño, -ña", 54414],
+            ["Vieques", "1843", "La isla nena", "Viequense", 8249],
+            ["Villalba", "1917", "La ciudad del gandul", "Villalbeño, -ña", 22093],
+            ["Yabucoa", "1793", "La ciudad del azúcar", "Yabucoeño, -ña", 30412],
+            ["Yauco", "1756", "El pueblo del café", "Yaucano, -na", 34172]
+        ];
+
+        function displayName(fileName) {
+            return namesWithAccents[fileName] || fileName;
+        }
+
+        function cleanKey(name) {
+            return name.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        }
+
+        function buildHistory(name, year) {
+            const numericYear = Number(year);
+
+            if (numericYear >= 1970) {
+                return `${name} se convirtió en municipio en ${year}, durante una etapa moderna de reorganización municipal en Puerto Rico. Su establecimiento refleja el desarrollo de comunidades con identidad propia y la adaptación de los límites administrativos de la isla.`;
+            }
+
+            if (numericYear >= 1900) {
+                return `${name} fue establecido como municipio en ${year}, luego de desarrollarse como una comunidad con identidad local propia. Su creación representa una etapa más reciente dentro de la expansión municipal de Puerto Rico.`;
+            }
+
+            if (numericYear >= 1850) {
+                return `${name} fue establecido como municipio en ${year}, durante un periodo en el que Puerto Rico formalizaba muchas comunidades locales como gobiernos municipales separados. Su fundación permitió que la comunidad tuviera una administración cívica propia.`;
+            }
+
+            if (numericYear >= 1700) {
+                return `${name} fue establecido como municipio en ${year}, creciendo a partir de patrones de asentamiento local, agricultura, vida parroquial y comercio regional durante el periodo colonial español.`;
+            }
+
+            return `${name} es uno de los municipios más antiguos de Puerto Rico, establecido en ${year}. Su fundación está vinculada con los primeros asentamientos coloniales, la organización parroquial y el desarrollo del gobierno local en la isla.`;
+        }
+
+        const municipalityInfo = Object.fromEntries(
+            municipalityData.map(([key, established, nickname, demonym, population]) => [
+                key,
+                {
+                    established,
+                    nickname,
+                    demonym,
+                    population,
+                    history: buildHistory(displayName(key), established),
+                    description: `${displayName(key)} es conocido como “${nickname}”. Sus habitantes son llamados ${demonym}. Fue fundado en ${established}.`
+                }
+            ])
+        );
+
+        const gallerySection = document.getElementById("gallerySection");
+        const gameSection = document.getElementById("gameSection");
+        const showGalleryButton = document.getElementById("showGalleryButton");
+        const playButton = document.getElementById("playButton");
+        const resetGameButton = document.getElementById("resetGameButton");
+        const pauseGameButton = document.getElementById("pauseGameButton");
+
+        const flagGrid = document.getElementById("flagGrid");
+        const searchInput = document.getElementById("searchInput");
+        const sortSelect = document.getElementById("sortSelect");
+        const emptyMessage = document.getElementById("emptyMessage");
+        const modalOverlay = document.getElementById("modalOverlay");
+        const modalTitle = document.getElementById("modalTitle");
+        const modalBody = document.getElementById("modalBody");
+        const closeModal = document.getElementById("closeModal");
+        const locatorPreview = document.getElementById("locatorPreview");
+        const locatorTitle = document.getElementById("locatorTitle");
+        const locatorImage = document.getElementById("locatorImage");
+
+        let map = null;
+        let geoJsonLayer = null;
+        let municipios = [];
+        let correctlyIdentified = [];
+        let currentMunicipio = null;
+        let timerInterval = null;
+        let startTime = 0;
+        let totalTime = 0;
+        let countdownTimeout = null;
+        let gameLoaded = false;
+        let isPaused = false;
+        let pausedRoundElapsed = 0;
+
+        function formatTime(milliseconds) {
+            const totalSeconds = Math.floor(milliseconds / 1000);
+            const minutes = Math.floor(totalSeconds / 60);
+            const seconds = totalSeconds % 60;
+
+            return `${minutes}:${String(seconds).padStart(2, "0")}`;
+        }
+
+        function flagPath(municipality) {
+            return `all_flags/${municipality}_flag.png`;
+        }
+
+        function locatorMapPath(municipality) {
+            const mapName = displayName(municipality).replaceAll(" ", "-");
+            return `${municipality}/Locator-map-Puerto-Rico-${mapName}.svg.png`;
+        }
+
+        function showLocatorMap(municipality) {
+            const readableName = displayName(municipality);
+            locatorTitle.textContent = `Ubicación de ${readableName}`;
+            locatorImage.src = locatorMapPath(municipality);
+            locatorImage.alt = `Mapa localizador de ${readableName}`;
+            locatorPreview.classList.add("active");
+            locatorPreview.setAttribute("aria-hidden", "false");
+        }
+
+        function hideLocatorMap() {
+            locatorPreview.classList.remove("active");
+            locatorPreview.setAttribute("aria-hidden", "true");
+        }
+
+        function createFlagCard(municipality) {
+            const card = document.createElement("button");
+            card.className = "flag-card";
+            card.dataset.name = displayName(municipality).toLowerCase();
+            card.type = "button";
+            card.addEventListener("click", () => openMunicipalityModal(municipality));
+            card.addEventListener("mouseenter", () => showLocatorMap(municipality));
+            card.addEventListener("mouseleave", hideLocatorMap);
+            card.addEventListener("focus", () => showLocatorMap(municipality));
+            card.addEventListener("blur", hideLocatorMap);
+
+            const imageWrapper = document.createElement("div");
+            imageWrapper.className = "flag-image-wrapper";
+
+            const img = document.createElement("img");
+            img.src = flagPath(municipality);
+            img.alt = `Bandera de ${displayName(municipality)}`;
+            img.loading = "lazy";
+
+            const title = document.createElement("h2");
+            title.textContent = displayName(municipality);
+
+            imageWrapper.appendChild(img);
+            card.appendChild(imageWrapper);
+            card.appendChild(title);
+
+            return card;
+        }
+
+        function getSortedMunicipalities() {
+            const sortMode = sortSelect.value;
+            const sorted = [...municipalities];
+
+            if (sortMode === "alphabetical") {
+                sorted.sort((a, b) => displayName(a).localeCompare(displayName(b), "es"));
+            }
+
+            if (sortMode === "founded") {
+                sorted.sort((a, b) => Number(municipalityInfo[a].established) - Number(municipalityInfo[b].established));
+            }
+
+            if (sortMode === "population") {
+                sorted.sort((a, b) => Number(municipalityInfo[b].population) - Number(municipalityInfo[a].population));
+            }
+
+            return sorted;
+        }
+
+        function renderGallery() {
+            flagGrid.innerHTML = "";
+
+            getSortedMunicipalities().forEach(municipality => {
+                flagGrid.appendChild(createFlagCard(municipality));
+            });
+
+            filterGallery();
+        }
+
+        function filterGallery() {
+            const searchText = searchInput.value.toLowerCase().trim();
+            const cards = document.querySelectorAll(".flag-card");
+            let visibleCount = 0;
+
+            cards.forEach(card => {
+                const name = card.dataset.name;
+                const isVisible = name.includes(searchText);
+                card.style.display = isVisible ? "block" : "none";
+
+                if (isVisible) {
+                    visibleCount++;
+                }
+            });
+
+            emptyMessage.style.display = visibleCount === 0 ? "block" : "none";
+        }
+
+        function openMunicipalityModal(municipality) {
+            const info = municipalityInfo[municipality];
+            const readableName = displayName(municipality);
+
+            modalTitle.textContent = readableName;
+            modalBody.innerHTML = `
+                <div class="modal-top">
+                    <div class="modal-flag">
+                        <img src="${flagPath(municipality)}" alt="Bandera de ${readableName}">
+                    </div>
+
+                    <div>
+                        <div class="info-block">
+                            <h3>Fecha de Fundación</h3>
+                            <p>${info.established}</p>
+                        </div>
+
+                        <div class="info-block">
+                            <h3>Apodo</h3>
+                            <p>${info.nickname}</p>
+                        </div>
+
+                        <div class="info-block">
+                            <h3>Gentilicio</h3>
+                            <p>${info.demonym}</p>
+                        </div>
+
+                        <div class="info-block">
+                            <h3>Población</h3>
+                            <p>${info.population.toLocaleString("es-PR")} habitantes según el Censo 2020</p>
+                        </div>
+
+                        <div class="info-block">
+                            <h3>Historia de Fundación</h3>
+                            <p>${info.history}</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            modalOverlay.classList.add("active");
+            modalOverlay.setAttribute("aria-hidden", "false");
+        }
+
+        function closeMunicipalityModal() {
+            modalOverlay.classList.remove("active");
+            modalOverlay.setAttribute("aria-hidden", "true");
+        }
+
+        function showSection(sectionName) {
+            hideLocatorMap();
+            closeMunicipalityModal();
+
+            if (sectionName === "gallery") {
+                gallerySection.classList.add("active");
+                gameSection.classList.remove("active");
+                return;
+            }
+
+            gallerySection.classList.remove("active");
+            gameSection.classList.add("active");
+            startGameInterface();
+        }
+
+        function startGameInterface() {
+            if (!map) {
+                initializeMapGame();
+            } else {
+                setTimeout(() => map.invalidateSize(), 100);
+                if (gameLoaded && !currentMunicipio) {
+                    startGame();
+                }
+            }
+        }
+
+        function initializeMapGame() {
+            const puertoRicoBounds = L.latLngBounds(
+                [17.85, -67.45],
+                [18.65, -65.15]
+            );
+
+            map = L.map("gameMap", {
+                maxBounds: puertoRicoBounds,
+                maxBoundsViscosity: 1.0,
+                minZoom: 8,
+                maxZoom: 11,
+                worldCopyJump: false
+            }).setView([18.2208, -66.5901], 9);
+
+            L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+                attribution: "&copy; OpenStreetMap contributors",
+                noWrap: true,
+                bounds: puertoRicoBounds
+            }).addTo(map);
+
+            map.fitBounds(puertoRicoBounds);
+
+            fetch("municipalities.geojson")
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error("No se pudo cargar municipalities.geojson");
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    municipios = data.features;
+                    geoJsonLayer = L.geoJSON(data, {
+                        style: () => ({
+                            color: "white",
+                            fillColor: "black",
+                            weight: 1,
+                            fillOpacity: 1
+                        }),
+                        onEachFeature: (feature, layer) => {
+                            layer.on({
+                                click: event => checkMunicipio(event, feature)
+                            });
+                        }
+                    }).addTo(map);
+
+                    gameLoaded = true;
+                    setTimeout(() => map.invalidateSize(), 100);
+                    startGame();
+                })
+                .catch(error => {
+                    console.error(error);
+                    document.getElementById("message").textContent = "No se pudo cargar el mapa de municipios. Verifica que municipalities.geojson esté en la misma carpeta que index.html.";
+                });
+        }
+
+        function startGame() {
+            resetGame(false);
+            setNextMunicipio();
+            startStopwatch();
+        }
+
+        function startStopwatch() {
+            clearInterval(timerInterval);
+            startTime = Date.now() - pausedRoundElapsed;
+
+            timerInterval = setInterval(() => {
+                const elapsedTime = Date.now() - startTime;
+                document.getElementById("timer").textContent = formatTime(elapsedTime);
+            }, 250);
+        }
+
+        function resetStopwatch() {
+            clearInterval(timerInterval);
+            pausedRoundElapsed = 0;
+            document.getElementById("timer").textContent = "0:00";
+            startStopwatch();
+        }
+
+        function setNextMunicipio() {
+            const remainingMunicipios = municipios.filter(municipio => !correctlyIdentified.includes(municipio.properties.NAME));
+
+            if (remainingMunicipios.length > 0) {
+                const randomIndex = Math.floor(Math.random() * remainingMunicipios.length);
+                currentMunicipio = remainingMunicipios[randomIndex];
+                const municipioName = currentMunicipio.properties.NAME;
+                const municipioKey = cleanKey(municipioName);
+
+                document.getElementById("municipio-name").textContent = municipioName;
+                document.getElementById("gameMunicipioFlag").src = flagPath(municipioKey);
+                document.getElementById("gameMunicipioFlag").alt = `Bandera de ${municipioName}`;
+                document.getElementById("municipio-description").textContent = getMunicipalityDescription(municipioName);
+                document.getElementById("message").textContent = "";
+            } else {
+                clearInterval(timerInterval);
+                currentMunicipio = null;
+                document.getElementById("municipio-name").textContent = "";
+                document.getElementById("gameMunicipioFlag").src = "";
+                document.getElementById("gameMunicipioFlag").alt = "";
+                document.getElementById("municipio-description").textContent = "¡Ganaste! Identificaste todos los municipios.";
+                document.getElementById("message").textContent = "¡Ganaste! Todos los municipios fueron identificados.";
+                alert(`¡Felicidades! Identificaste todos los municipios. Tiempo total: ${formatTime(totalTime)}`);
+            }
+        }
+
+        function checkMunicipio(event, feature) {
+            if (isPaused) {
+                return;
+            }
+
+            const layer = event.target;
+            const clickedName = feature.properties.NAME;
+
+            if (correctlyIdentified.includes(clickedName)) {
+                return;
+            }
+
+            if (currentMunicipio && clickedName === currentMunicipio.properties.NAME) {
+                const elapsedTime = Date.now() - startTime;
+                totalTime += elapsedTime;
+
+                document.getElementById("total-time").textContent = formatTime(totalTime);
+
+                layer.setStyle({
+                    fillColor: "green",
+                    fillOpacity: 1
+                });
+
+                correctlyIdentified.push(clickedName);
+                document.getElementById("message").textContent = `¡Correcto! Tiempo: ${formatTime(elapsedTime)}`;
+
+                clearTimeout(countdownTimeout);
+                resetWrongGuesses();
+                setNextMunicipio();
+                if (currentMunicipio) {
+                    resetStopwatch();
+                }
+            } else {
+                layer.setStyle({
+                    fillColor: "red",
+                    fillOpacity: 1
+                });
+            }
+        }
+
+        function resetWrongGuesses() {
+            map.eachLayer(layer => {
+                if (layer.feature && layer.feature.properties && !correctlyIdentified.includes(layer.feature.properties.NAME)) {
+                    layer.setStyle({
+                        fillColor: "black",
+                        fillOpacity: 1
+                    });
+                }
+            });
+        }
+
+        function resetGame(shouldStart = true) {
+            clearInterval(timerInterval);
+            clearTimeout(countdownTimeout);
+            correctlyIdentified = [];
+            currentMunicipio = null;
+            totalTime = 0;
+
+            isPaused = false;
+            pausedRoundElapsed = 0;
+            pauseGameButton.textContent = "Pausar";
+
+            document.getElementById("timer").textContent = "0:00";
+            document.getElementById("total-time").textContent = "0:00";
+            document.getElementById("message").textContent = "";
+
+            if (map) {
+                map.eachLayer(layer => {
+                    if (layer.feature && layer.feature.properties) {
+                        layer.setStyle({
+                            fillColor: "black",
+                            fillOpacity: 1
+                        });
+                    }
+                });
+            }
+
+            if (shouldStart && gameLoaded) {
+                setNextMunicipio();
+                startStopwatch();
+            }
+        }
+
+        function togglePauseGame() {
+            if (!gameLoaded || !currentMunicipio) {
+                return;
+            }
+
+            if (!isPaused) {
+                pausedRoundElapsed = Date.now() - startTime;
+                clearInterval(timerInterval);
+                isPaused = true;
+                pauseGameButton.textContent = "Continuar";
+                document.getElementById("message").textContent = "Juego en pausa.";
+            } else {
+                isPaused = false;
+                pauseGameButton.textContent = "Pausar";
+                document.getElementById("message").textContent = "";
+                startStopwatch();
+            }
+        }
+
+        function getMunicipalityDescription(municipioName) {
+            const key = cleanKey(municipioName);
+            return municipalityInfo[key]?.description || `${municipioName} es uno de los municipios de Puerto Rico. Intenta localizarlo en el mapa.`;
+        }
+
+        closeModal.addEventListener("click", closeMunicipalityModal);
+
+        modalOverlay.addEventListener("click", event => {
+            if (event.target === modalOverlay) {
+                closeMunicipalityModal();
+            }
+        });
+
+        document.addEventListener("keydown", event => {
+            if (event.key === "Escape") {
+                closeMunicipalityModal();
+            }
+        });
+
+        showGalleryButton.addEventListener("click", () => showSection("gallery"));
+        playButton.addEventListener("click", () => showSection("game"));
+        pauseGameButton.addEventListener("click", togglePauseGame);
+        resetGameButton.addEventListener("click", () => resetGame(true));
+        searchInput.addEventListener("input", filterGallery);
+        sortSelect.addEventListener("change", renderGallery);
+
+        renderGallery();
+    </script>
 </body>
 </html>
-
