@@ -709,10 +709,6 @@
             card.dataset.name = displayName(municipality).toLowerCase();
             card.type = "button";
             card.addEventListener("click", () => openMunicipalityModal(municipality));
-            card.addEventListener("mouseenter", () => showLocatorMap(municipality));
-            card.addEventListener("mouseleave", hideLocatorMap);
-            card.addEventListener("focus", () => showLocatorMap(municipality));
-            card.addEventListener("blur", hideLocatorMap);
 
             const imageWrapper = document.createElement("div");
             imageWrapper.className = "flag-image-wrapper";
@@ -785,10 +781,24 @@
 
             modalTitle.textContent = readableName;
             modalBody.innerHTML = `
-                <div class="modal-top">
-                    <div class="modal-flag">
-                        <img src="${flagPath(municipality)}" alt="Bandera de ${readableName}">
+                <div class="modal-top"> 
+
+                    <div>
+                        <div class="modal-flag">
+                            <img src="${flagPath(municipality)}"
+                                alt="Bandera de ${readableName}">
+                        </div>
+
+                        <div class="modal-flag" style="margin-top: 18px;">
+                            <h3 style="text-align: center; color: #102a43; margin: 0 0 12px;">
+                                Ubicación geográfica
+                            </h3>
+
+                            <img src="${locatorMapPath(municipality)}"
+                                alt="Mapa localizador de ${readableName}">
+                        </div>
                     </div>
+
 
                     <div>
                         <div class="info-block">
@@ -1087,6 +1097,428 @@
         sortSelect.addEventListener("change", renderGallery);
 
         renderGallery();
+
+// ==========================================
+// ADIVINA LA BANDERA
+// ==========================================
+
+// Use individual municipality folders.
+flagPath = function (municipality) {
+    return `${municipality}/${municipality}_flag.png`;
+};
+
+// Normalize accents, ñ, ü and capitalization.
+function normalizeGuess(text) {
+    return cleanKey(text)
+        .toLowerCase()
+        .trim()
+        .replace(/\s+/g, " ");
+}
+
+// Add the new navigation button.
+const flagQuizButton = document.createElement("button");
+flagQuizButton.className = "nav-button";
+flagQuizButton.textContent = "Adivina la bandera";
+document.querySelector(".top-buttons")
+    .appendChild(flagQuizButton);
+
+// Create the new game section.
+const flagQuizSection = document.createElement("section");
+flagQuizSection.className = "page-section";
+flagQuizSection.id = "flagQuizSection";
+
+flagQuizSection.innerHTML = `
+    <div class="flag-quiz-card">
+        <h2>Adivina la bandera</h2>
+        <p>¿A qué municipio pertenece esta bandera?</p>
+
+        <div id="quizFlagWrapper">
+            <img id="quizFlag" alt="Bandera misteriosa">
+        </div>
+
+        <form id="flagQuizForm" autocomplete="off">
+            <div class="quiz-input-wrapper">
+                <input
+                    id="flagGuessInput"
+                    type="text"
+                    placeholder="Escribe el municipio..."
+                    aria-label="Nombre del municipio"
+                    autocomplete="off"
+                >
+                <div id="flagSuggestions"></div>
+            </div>
+
+            <button type="submit" class="quiz-submit">
+                Comprobar
+            </button>
+        </form>
+
+        <p id="flagFeedback" aria-live="polite"></p>
+    </div>
+`;
+
+document.querySelector("main")
+    .appendChild(flagQuizSection);
+
+// Game appearance.
+const quizStyles = document.createElement("style");
+
+quizStyles.textContent = `
+    .flag-quiz-card {
+        max-width: 650px;
+        margin: 20px auto;
+        padding: 30px;
+        background: white;
+        border-radius: 24px;
+        text-align: center;
+        box-shadow: 0 12px 30px rgba(16,42,67,.12);
+        color: #102a43;
+    }
+
+    #quizFlagWrapper {
+        width: 100%;
+        aspect-ratio: 3 / 2;
+        padding: 15px;
+        background: #e6edf3;
+        border-radius: 16px;
+        border: 4px solid transparent;
+        margin: 24px auto;
+        transition: background .15s, border-color .15s;
+    }
+
+    #quizFlag {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+    }
+
+    #quizFlagWrapper.wrong {
+        background: #ffc7c7;
+        border-color: #dc2626;
+    }
+
+    #quizFlagWrapper.correct {
+        background: #bbf7d0;
+        border-color: #16a34a;
+    }
+
+    .quiz-input-wrapper {
+        position: relative;
+    }
+
+    #flagGuessInput {
+        width: 100%;
+        padding: 15px 20px;
+        border: 1px solid #bcccdc;
+        border-radius: 12px;
+        font-size: 1.1rem;
+    }
+
+    #flagSuggestions {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        background: white;
+        border-radius: 12px;
+        box-shadow: 0 8px 20px rgba(0,0,0,.15);
+        max-height: 240px;
+        overflow-y: auto;
+        z-index: 100;
+    }
+
+    .quiz-suggestion {
+        display: block;
+        width: 100%;
+        padding: 12px 18px;
+        background: white;
+        border: none;
+        text-align: left;
+        font-size: 1rem;
+        cursor: pointer;
+    }
+
+    .quiz-suggestion:hover,
+    .quiz-suggestion.selected {
+        background: #d9e2ec;
+    }
+
+    .quiz-submit {
+        width: 100%;
+        margin-top: 16px;
+        padding: 14px;
+        border: none;
+        border-radius: 12px;
+        background: #102a43;
+        color: white;
+        font-size: 1rem;
+        font-weight: bold;
+        cursor: pointer;
+    }
+
+    #flagFeedback {
+        min-height: 24px;
+        font-weight: bold;
+    }
+`;
+
+document.head.appendChild(quizStyles);
+
+// Game elements.
+const quizFlag = document.getElementById("quizFlag");
+const quizWrapper = document.getElementById("quizFlagWrapper");
+const guessInput = document.getElementById("flagGuessInput");
+const suggestions = document.getElementById("flagSuggestions");
+const feedback = document.getElementById("flagFeedback");
+const quizForm = document.getElementById("flagQuizForm");
+
+// Game state.
+let flagBag = [];
+let currentFlag = null;
+let previousFlag = null;
+let quizLocked = false;
+let selectedSuggestion = -1;
+let flashTimeout;
+
+// Shuffle all municipalities using Fisher-Yates.
+function refillFlagBag() {
+    flagBag = [...municipalities];
+
+    for (let i = flagBag.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+
+        [flagBag[i], flagBag[j]] =
+            [flagBag[j], flagBag[i]];
+    }
+
+    // Prevent repetition between consecutive cycles.
+    if (
+        flagBag.length > 1 &&
+        flagBag[flagBag.length - 1] === previousFlag
+    ) {
+        const last = flagBag.length - 1;
+
+        [flagBag[0], flagBag[last]] =
+            [flagBag[last], flagBag[0]];
+    }
+}
+
+// Display the next random flag.
+function nextQuizFlag() {
+    if (flagBag.length === 0) {
+        refillFlagBag();
+    }
+
+    currentFlag = flagBag.pop();
+    previousFlag = currentFlag;
+
+    quizFlag.src = flagPath(currentFlag);
+    guessInput.value = "";
+    suggestions.innerHTML = "";
+    feedback.textContent = "";
+
+    quizWrapper.classList.remove("correct", "wrong");
+
+    quizLocked = false;
+    selectedSuggestion = -1;
+
+    if (flagQuizSection.classList.contains("active")) {
+        guessInput.focus();
+    }
+}
+
+// Generate autocomplete suggestions.
+function updateFlagSuggestions() {
+    suggestions.innerHTML = "";
+    selectedSuggestion = -1;
+
+    const query = normalizeGuess(guessInput.value);
+
+    if (!query || quizLocked) return;
+
+    const matches = municipalities
+        .filter(name =>
+            normalizeGuess(displayName(name)).includes(query)
+        )
+        .sort((a, b) =>
+            displayName(a).localeCompare(displayName(b), "es")
+        );
+
+    matches.forEach(name => {
+        const option = document.createElement("button");
+
+        option.type = "button";
+        option.className = "quiz-suggestion";
+        option.textContent = displayName(name);
+
+        option.addEventListener("click", () => {
+            guessInput.value = displayName(name);
+            suggestions.innerHTML = "";
+            selectedSuggestion = -1;
+            guessInput.focus();
+        });
+
+        suggestions.appendChild(option);
+    });
+}
+
+guessInput.addEventListener("input", updateFlagSuggestions);
+
+// Keyboard navigation.
+guessInput.addEventListener("keydown", event => {
+    const options = [...suggestions.children];
+
+    if (event.key === "Escape") {
+        suggestions.innerHTML = "";
+        selectedSuggestion = -1;
+        return;
+    }
+
+    if (!options.length) return;
+
+    if (event.key === "ArrowDown") {
+        event.preventDefault();
+
+        selectedSuggestion =
+            (selectedSuggestion + 1) % options.length;
+    } else if (event.key === "ArrowUp") {
+        event.preventDefault();
+
+        selectedSuggestion = selectedSuggestion <= 0
+            ? options.length - 1
+            : selectedSuggestion - 1;
+    } else if (
+        event.key === "Enter" &&
+        selectedSuggestion >= 0
+    ) {
+        event.preventDefault();
+        options[selectedSuggestion].click();
+        return;
+    } else {
+        return;
+    }
+
+    options.forEach((option, index) => {
+        option.classList.toggle(
+            "selected",
+            index === selectedSuggestion
+        );
+    });
+
+    options[selectedSuggestion].scrollIntoView({
+        block: "nearest"
+    });
+});
+
+// Check the player's answer.
+quizForm.addEventListener("submit", event => {
+    event.preventDefault();
+
+    if (quizLocked || !guessInput.value.trim()) return;
+
+    suggestions.innerHTML = "";
+    selectedSuggestion = -1;
+
+    const guess = normalizeGuess(guessInput.value);
+    const answer = normalizeGuess(currentFlag);
+
+    clearTimeout(flashTimeout);
+    quizWrapper.classList.remove("correct", "wrong");
+
+    // Restart the flash even after consecutive wrong answers.
+    void quizWrapper.offsetWidth;
+
+    if (guess === answer) {
+        quizLocked = true;
+
+        quizWrapper.classList.add("correct");
+        feedback.style.color = "#16a34a";
+        feedback.textContent =
+            `¡Correcto! ${displayName(currentFlag)}`;
+
+        flashTimeout = setTimeout(nextQuizFlag, 1000);
+    } else {
+        quizWrapper.classList.add("wrong");
+        feedback.style.color = "#dc2626";
+        feedback.textContent = "¡Incorrecto! Intenta nuevamente.";
+
+        flashTimeout = setTimeout(() => {
+            quizWrapper.classList.remove("wrong");
+        }, 500);
+
+        guessInput.focus();
+        guessInput.select();
+    }
+});
+
+// Integrate the new game with existing navigation.
+const originalShowSection = showSection;
+
+showSection = function (sectionName) {
+    flagQuizSection.classList.remove("active");
+
+    if (sectionName === "flagQuiz") {
+        hideLocatorMap();
+        closeMunicipalityModal();
+
+        gallerySection.classList.remove("active");
+        gameSection.classList.remove("active");
+        flagQuizSection.classList.add("active");
+
+        if (!currentFlag) {
+            nextQuizFlag();
+        }
+
+        guessInput.focus();
+    } else {
+        originalShowSection(sectionName);
+    }
+};
+
+flagQuizButton.addEventListener("click", () => {
+    showSection("flagQuiz");
+});
+
+// Refresh gallery using the new image paths.
+renderGallery();
+
+
+// ==========================================
+// SALTAR BANDERA
+// ==========================================
+
+const skipFlagButton = document.createElement("button");
+
+skipFlagButton.type = "button";
+skipFlagButton.textContent = "Saltar bandera";
+skipFlagButton.className = "quiz-submit";
+
+skipFlagButton.style.background = "#627d98";
+skipFlagButton.style.marginTop = "8px";
+
+quizForm.appendChild(skipFlagButton);
+
+skipFlagButton.addEventListener("click", () => {
+    if (quizLocked || !currentFlag) return;
+
+    quizLocked = true;
+
+    clearTimeout(flashTimeout);
+
+    suggestions.innerHTML = "";
+    selectedSuggestion = -1;
+
+    quizWrapper.classList.remove("correct", "wrong");
+
+    feedback.style.color = "#486581";
+    feedback.textContent =
+        `La bandera era de ${displayName(currentFlag)}.`;
+
+    guessInput.value = displayName(currentFlag);
+
+    flashTimeout = setTimeout(nextQuizFlag, 3000);
+});
+
     </script>
 </body>
 </html>
